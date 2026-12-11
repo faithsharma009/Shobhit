@@ -241,6 +241,22 @@
 
   .toast { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: #14532d; color: #dcfce7; border: 1px solid #166534; padding: 10px 16px; border-radius: 12px; font-weight: 700; z-index: 40; font-size: 14px; white-space: nowrap; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
   .toast.bad { background: #4c0519; color: #ffe4e6; border-color: #881337; }
+  /* ---------- Signals ---------- */
+  .sig-hero { background: linear-gradient(135deg, #064e3b, #0f766e 55%, #155e75); }
+  .sig-hero .lbl, .sig-hero .sub { color: #ccfbf1; }
+  .sig-hero .hero-stats small { color: #c7f0e8; }
+  .sigc { display: grid; grid-template-columns: 104px minmax(0,1fr); gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
+  .sigc.call { border-color: rgba(34,197,94,.55); } .sigc.put { border-color: rgba(244,63,94,.55); }
+  .sigc.weak { opacity: .62; border-color: var(--line); }
+  .sig-l { border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px 4px; }
+  .call .sig-l { background: var(--greenSoft); color: var(--green); } .put .sig-l { background: var(--redSoft); color: var(--red); }
+  .sig-dir { font-size: 20px; font-weight: 800; } .sig-pair { font-size: 13px; font-weight: 700; color: var(--text); margin-top: 4px; }
+  .sig-r { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px; }
+  .sig-r small { display: block; color: var(--muted); font-size: 11.5px; } .sig-r b { font-size: 15px; }
+  .sig-why, .sig-tag { grid-column: 1 / -1; color: var(--text2); font-size: 12.5px; }
+  .sig-tag { font-weight: 700; } .sig-tag.ok { color: var(--green); } .sig-tag.no { color: var(--amber); }
+  .bars .be { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; border-radius: 2px; }
+  .sig-note { margin-top: 20px; background: var(--amberSoft); border: 1px solid rgba(245,158,11,.35); color: var(--text2); border-radius: 16px; padding: 14px; font-size: 13.5px; line-height: 1.6; }
 </style>
 </head>
 <body>
@@ -517,14 +533,14 @@
   const ui = { wdMonth: null, tradeView: 'daily', tradeMonth: null, tradePlat: 'all', ledgerMonth: {}, vq: '' };
   function go(r) {
     route = r; closeLayer();
-    const tab = r.startsWith('ledger') ? 'home' : r.startsWith('tracker') ? 'more' : r;
+    const tab = r.startsWith('ledger') ? 'home' : r.startsWith('sig:') ? 'trading' : r.startsWith('tracker') ? 'more' : r;
     document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     const sub = r.includes(':');
     $('backBtn').classList.toggle('hidden', !sub); $('hdrMark').classList.toggle('hidden', sub);
     render(); window.scrollTo(0, 0);
   }
   document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
-  $('backBtn').onclick = () => go(route.startsWith('tracker') ? 'more' : 'home');
+  $('backBtn').onclick = () => go(route.startsWith('tracker') ? 'more' : route.startsWith('sig:') ? 'trading' : 'home');
   document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
 
   let afterFns = []; const later = (fn) => afterFns.push(fn);
@@ -537,6 +553,7 @@
     else if (route === 'withdraw') { title = 'Withdrawal'; v.innerHTML = withdrawHTML(); }
     else if (route === 'vault') { title = 'Passwords'; v.innerHTML = vaultHTML(); }
     else if (route === 'more') { title = 'More'; v.innerHTML = moreHTML(); }
+    else if (route === 'sig:live') { title = 'Live Signals'; v.innerHTML = signalsHTML(); }
     else if (route.startsWith('ledger:')) { const k = route.split(':')[1]; title = k === 'saving' ? 'Saving' : 'Kharcha'; v.innerHTML = ledgerHTML(k); }
     else if (route.startsWith('tracker:')) { const t = data.trackers.find(x => x.id === route.slice(8)); if (!t) return go('more'); title = t.name; v.innerHTML = trackerHTML(t); }
     $('pageTitle').textContent = title;
@@ -706,6 +723,7 @@
         </div>
       </div>
       <button class="btn" style="margin-top:14px" data-add="trade">${ic('plus')} Aaj ka Profit / Loss Likho</button>
+      <button class="btn" style="margin-top:10px;background:linear-gradient(135deg,#047857,#0d9488);box-shadow:0 10px 24px rgba(13,148,136,.3)" data-go="sig:live">${ic('trend')} Live Signals (IST)</button>
       <div class="seg"><button data-tv="daily" class="${ui.tradeView === 'daily' ? 'on' : ''}">Rozana</button><button data-tv="stats" class="${ui.tradeView === 'stats' ? 'on' : ''}">Stats</button></div>
       <div class="filters">
         <select class="fctl" id="tMonth"><option value="all" ${ui.tradeMonth === 'all' ? 'selected' : ''}>Saare mahine</option>${months.map(m => `<option value="${m}" ${m === ui.tradeMonth ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>
@@ -960,6 +978,204 @@
     let best = 0, run = 0; for (let i = 0; i < 100; i++) { if (t.done[i]) { run++; best = Math.max(best, run); } else run = 0; }
     return { idx, done, streak, best, left: Math.max(0, 99 - idx) };
   }
+  // ================= SIGNALS (live, real-time market data) =================
+  // Data: Binance public candles (no login, no key). Each setup is back-tested on the last ~1000 candles,
+  // so every signal shows its REAL past accuracy, never a made-up number.
+  const SIG_PAIRS = [['BTCUSDT', 'BTC/USD'], ['ETHUSDT', 'ETH/USD'], ['EURUSDT', 'EUR/USD'], ['BNBUSDT', 'BNB/USD'], ['SOLUSDT', 'SOL/USD'], ['XRPUSDT', 'XRP/USD'], ['LTCUSDT', 'LTC/USD'], ['DOGEUSDT', 'DOGE/USD']];
+  const SIG_TF = { '1m': 60e3, '5m': 300e3, '15m': 900e3 };
+  const SIG_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com'];
+  const SIG_SETUPS = { trend: 'EMA 9/21 Crossover', rev: 'RSI + Bollinger Reversal', mom: '3-Candle Momentum' };
+  const SIGPREF = 'faithPersonal.sigPrefs', SIGLOG = 'faithPersonal.sigLog';
+  const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const sig = { tf: '1m', payout: 85, res: [], at: 0, busy: false, err: '', timer: null, log: lsGet(SIGLOG, []), seen: new Set(), ...lsGet(SIGPREF, {}) };
+  if (!SIG_TF[sig.tf]) sig.tf = '1m';
+  const saveSigPrefs = () => lsSet(SIGPREF, { tf: sig.tf, payout: sig.payout });
+  const istT = (ms, s) => new Date(ms).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', ...(s ? { second: '2-digit' } : {}), hour12: true });
+  const istD = (ms) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+  const breakEven = () => 100 / (100 + sig.payout) * 100;
+
+  async function fetchCandles(sym, tf) {
+    let lastErr;
+    for (const h of SIG_HOSTS) {
+      try {
+        const r = await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000`, { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const now = Date.now();
+        return (await r.json()).filter(k => +k[6] < now).map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4] }));
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr;
+  }
+  function ema(a, n) { const k = 2 / (n + 1); let p; return a.map((v, i) => (p = i ? v * k + p * (1 - k) : v)); }
+  function rsi(a, n = 14) {
+    const o = Array(a.length).fill(50); let g = 0, l = 0;
+    for (let i = 1; i < a.length; i++) {
+      const d = a[i] - a[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+      if (i <= n) { g += up / n; l += dn / n; } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; }
+      if (i >= n) o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    }
+    return o;
+  }
+  function boll(a, n = 20, m = 2) {
+    return a.map((_, i) => {
+      if (i < n - 1) return null;
+      let s = 0, q = 0; for (let j = i - n + 1; j <= i; j++) s += a[j]; const mu = s / n;
+      for (let j = i - n + 1; j <= i; j++) q += (a[j] - mu) ** 2; const sd = Math.sqrt(q / n);
+      return [mu - m * sd, mu + m * sd];
+    });
+  }
+  // Which setups fire on closed candle i? Returns [{id, dir}] with dir 1 = CALL, -1 = PUT.
+  function setupsAt(K, ind, i) {
+    const out = [], { e9, e21, r, bb } = ind, c = K[i].c;
+    if (e9[i - 1] <= e21[i - 1] && e9[i] > e21[i]) out.push({ id: 'trend', dir: 1 });
+    if (e9[i - 1] >= e21[i - 1] && e9[i] < e21[i]) out.push({ id: 'trend', dir: -1 });
+    if (bb[i] && r[i] < 30 && c < bb[i][0]) out.push({ id: 'rev', dir: 1 });
+    if (bb[i] && r[i] > 70 && c > bb[i][1]) out.push({ id: 'rev', dir: -1 });
+    const col = (j) => Math.sign(K[j].c - K[j].o);
+    const s = col(i);
+    if (s && col(i - 1) === s && col(i - 2) === s && Math.sign(c - e21[i]) === s && r[i] > 35 && r[i] < 65) out.push({ id: 'mom', dir: s });
+    return out;
+  }
+  function analyse(sym, label, K) {
+    const C = K.map(k => k.c);
+    const ind = { e9: ema(C, 9), e21: ema(C, 21), r: rsi(C), bb: boll(C) };
+    const st = {}; Object.keys(SIG_SETUPS).forEach(id => (st[id] = { id, w: 0, l: 0, d: 0 }));
+    // Back-test: signal on closed candle i, trade = the next candle (open -> close).
+    for (let i = 30; i < K.length - 1; i++) {
+      for (const s of setupsAt(K, ind, i)) {
+        const mv = Math.sign(K[i + 1].c - K[i + 1].o) * s.dir;
+        mv > 0 ? st[s.id].w++ : mv < 0 ? st[s.id].l++ : st[s.id].d++;
+      }
+    }
+    Object.values(st).forEach(s => { s.n = s.w + s.l; s.rate = s.n ? s.w / s.n * 100 : 0; });
+    const last = K.length - 1, tfMs = SIG_TF[sig.tf];
+    const live = setupsAt(K, ind, last).map(s => ({ ...s, rate: st[s.id].rate, n: st[s.id].n }))
+      .sort((a, b) => b.rate - a.rate)[0] || null;
+    if (live) {
+      live.entry = K[last].t + tfMs; live.expiry = live.entry + tfMs;
+      live.strong = live.n >= 30 && live.rate >= breakEven() + 3;
+    }
+    return { sym, label, price: K[last].c, rsi: ind.r[last], trendUp: ind.e9[last] > ind.e21[last], st, live, K };
+  }
+  function resolveLog() {
+    let changed = false;
+    for (const x of sig.log) {
+      if (x.res) continue;
+      const p = sig.res.find(r => r.sym === x.sym && x.tf === sig.tf);
+      const k = p && p.K.find(k => k.t === x.entry);
+      if (k) { const mv = Math.sign(k.c - k.o) * x.dir; x.res = mv > 0 ? 'win' : mv < 0 ? 'loss' : 'draw'; changed = true; }
+      else if (Date.now() - x.expiry > 2 * 864e5) { x.res = 'na'; changed = true; }
+    }
+    return changed;
+  }
+  async function scanSignals() {
+    if (sig.busy) return;
+    sig.busy = true; sig.err = ''; if (route === 'sig:live') render();
+    const tf = sig.tf;
+    const got = await Promise.allSettled(SIG_PAIRS.map(([s]) => fetchCandles(s, tf)));
+    if (tf !== sig.tf) { sig.busy = false; return scanSignals(); }
+    const res = [];
+    got.forEach((g, i) => { if (g.status === 'fulfilled' && g.value.length > 60) res.push(analyse(SIG_PAIRS[i][0], SIG_PAIRS[i][1], g.value)); });
+    sig.busy = false;
+    if (!res.length) { sig.err = 'Market data nahi aaya. Internet check karke Refresh dabao.'; if (route === 'sig:live') render(); scheduleScan(15e3); return; }
+    sig.res = res; sig.at = Date.now();
+    let fresh = 0;
+    for (const p of res) {
+      if (!p.live || !p.live.strong) continue;
+      const id = `${p.sym}|${tf}|${p.live.entry}`;
+      if (sig.log.some(x => x.id === id)) continue;
+      sig.log.unshift({ id, sym: p.sym, label: p.label, tf, dir: p.live.dir, setup: p.live.id, rate: Math.round(p.live.rate), entry: p.live.entry, expiry: p.live.expiry });
+      fresh++;
+    }
+    resolveLog();
+    sig.log = sig.log.slice(0, 300); lsSet(SIGLOG, sig.log);
+    if (fresh) { try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch {} }
+    if (route === 'sig:live') render();
+    scheduleScan();
+  }
+  function scheduleScan(ms) {
+    clearTimeout(sig.timer);
+    const tfMs = SIG_TF[sig.tf];
+    sig.timer = setTimeout(() => { if (route === 'sig:live' && !document.hidden) scanSignals(); }, ms ?? tfMs - (Date.now() % tfMs) + 2500);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && route === 'sig:live' && Date.now() - sig.at > 20e3) scanSignals(); });
+  setInterval(() => {
+    if (route !== 'sig:live') return;
+    const tfMs = SIG_TF[sig.tf], now = Date.now(), left = Math.ceil((tfMs - (now % tfMs)) / 1000);
+    const c = $('sigClock'), d = $('sigCd');
+    if (c) c.textContent = istT(now, true);
+    if (d) d.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  }, 1000);
+
+  function signalsHTML() {
+    const be = breakEven(), tfMs = SIG_TF[sig.tf], now = Date.now();
+    if (!sig.res.length && !sig.busy && !sig.err) later(scanSignals); else later(() => scheduleScan());
+    later(() => {
+      document.querySelectorAll('[data-stf]').forEach(b => b.onclick = () => { sig.tf = b.dataset.stf; sig.res = []; saveSigPrefs(); scanSignals(); });
+      $('sigPay').onchange = e => { sig.payout = +e.target.value; saveSigPrefs(); sig.res = sig.res.map(p => analyse(p.sym, p.label, p.K)); render(); };
+      $('sigRefresh').onclick = () => scanSignals();
+      $('sigClear').onclick = async () => { if (await ask({ title: 'Signal record saaf karna hai?', text: 'Bot ka live record (jeet/haar) delete ho jayega.', ok: 'Saaf karo', danger: true })) { sig.log = []; lsSet(SIGLOG, []); render(); } };
+    });
+    // A signal is for the candle that has just opened: it is only worth taking in the first quarter of that candle.
+    const live = sig.res.filter(p => p.live && now < p.live.entry + tfMs / 4).sort((a, b) => b.live.strong - a.live.strong || b.live.rate - a.live.rate);
+    const quiet = sig.res.filter(p => !live.includes(p));
+    const done = sig.log.filter(x => x.res === 'win' || x.res === 'loss');
+    const w = done.filter(x => x.res === 'win').length, lr = done.length ? w / done.length * 100 : 0;
+    const best = sig.res.map(p => ({ p, s: Object.values(p.st).sort((a, b) => b.rate - a.rate)[0] })).sort((a, b) => b.s.rate - a.s.rate);
+    const pctCls = (r, n) => n < 30 ? '' : r >= be + 3 ? 'pos' : r < be ? 'neg' : '';
+    return `<div class="page">
+      <div class="hero sig-hero" style="margin-top:4px">
+        <div class="lbl">Indian Time (IST)</div>
+        <div class="big num" id="sigClock">${istT(now, true)}</div>
+        <div class="sub">Agla ${sig.tf} candle <b class="num" id="sigCd">–</b> mein · ${istD(now)}</div>
+        <div class="hero-stats">
+          <div><small>Bot Record</small><b class="num">${done.length ? `${w}/${done.length}` : '–'}</b></div>
+          <div><small>Live Accuracy</small><b class="num ${done.length >= 10 ? (lr >= be ? 'pos' : 'neg') : ''}">${done.length ? Math.round(lr) + '%' : '–'}</b></div>
+          <div><small>Break-even</small><b class="num">${be.toFixed(1)}%</b></div>
+        </div>
+      </div>
+      <div class="seg">${Object.keys(SIG_TF).map(t => `<button data-stf="${t}" class="${t === sig.tf ? 'on' : ''}">${t} expiry</button>`).join('')}</div>
+      <div class="filters">
+        <select class="fctl" id="sigPay" aria-label="Payout">${[70, 75, 80, 82, 85, 87, 90, 92].map(p => `<option value="${p}" ${p === sig.payout ? 'selected' : ''}>Payout ${p}%</option>`).join('')}</select>
+        <button class="btn ghost sm" id="sigRefresh" style="width:100%" ${sig.busy ? 'disabled' : ''}>${sig.busy ? 'Data aa raha hai…' : 'Refresh'}</button>
+      </div>
+      ${sig.err ? `<div class="empty" style="margin-top:12px;color:#fda4af">${esc(sig.err)}</div>` : ''}
+
+      <div class="sec"><h3>Abhi ke Signals</h3><span class="sumline" style="margin:0">${sig.at ? 'Update ' + istT(sig.at, true) : ''}</span></div>
+      ${live.length ? live.map(p => { const L = p.live, call = L.dir > 0;
+        return `<div class="sigc ${call ? 'call' : 'put'} ${L.strong ? '' : 'weak'}">
+          <div class="sig-l"><div class="sig-dir">${call ? '▲ CALL' : '▼ PUT'}</div><div class="sig-pair">${esc(p.label)}</div></div>
+          <div class="sig-r">
+            <div><small>Entry (IST)</small><b class="num">${istT(L.entry, true)}</b></div>
+            <div><small>Expiry</small><b class="num">${istT(L.expiry, true)}</b></div>
+            <div class="sig-why">${SIG_SETUPS[L.id]} · pichhle ${L.n} signals mein <b class="${pctCls(L.rate, L.n)}">${Math.round(L.rate)}%</b> sahi</div>
+            <div class="sig-tag ${L.strong ? 'ok' : 'no'}">${L.strong ? 'Strong — accuracy break-even se upar' : 'Weak — skip karo'}</div>
+          </div></div>`; }).join('')
+        : `<div class="empty">${sig.busy && !sig.res.length ? 'Market data load ho raha hai…' : `Abhi koi signal nahi. Bot har ${sig.tf} candle band hote hi khud check karta hai — page khula rakho. Signal candle shuru hone ke pehle ${Math.round(tfMs / 4000)} second tak hi dikhta hai.`}</div>`}
+      ${quiet.length ? `<div class="sumline">Signal nahi: ${quiet.map(p => esc(p.label)).join(', ')}</div>` : ''}
+
+      <div class="sec"><h3>Har Pair ki Asli Accuracy</h3></div>
+      <div class="panel bars">${best.length ? best.map(({ p, s }) => `<div class="brow">
+          <div class="bl"><span>${esc(p.label)} <small style="color:var(--muted)">· ${SIG_SETUPS[s.id]}</small></span><span class="num ${pctCls(s.rate, s.n)}">${s.n ? Math.round(s.rate) + '%' : '–'} <small style="color:var(--muted);font-weight:500">(${s.n})</small></span></div>
+          <div class="track" style="position:relative"><div class="fill" style="width:${Math.min(100, s.rate)}%;background:${s.n >= 30 && s.rate >= be + 3 ? 'var(--green)' : s.rate < be ? 'var(--red)' : 'var(--amber)'}"></div><i class="be" style="left:${be}%"></i></div>
+        </div>`).join('') : '<div class="sumline" style="margin:12px 0">Data aane ke baad dikhega.</div>'}</div>
+      <p class="sumline">Pichhle 1000 candles (${sig.tf}) par test kiya. Safed line = break-even ${be.toFixed(1)}%. Isse neeche wale pair par trade karoge to lambe samay mein loss hi hoga.</p>
+
+      <div class="sec"><h3>Bot ka Live Record</h3>${sig.log.length ? '<button class="link" id="sigClear">Saaf karo</button>' : '<span id="sigClear"></span>'}</div>
+      <div class="panel">${sig.log.length ? sig.log.slice(0, 40).map(x => `<div class="tx" style="cursor:default">
+          <span class="badge ${x.dir > 0 ? 'b-green' : 'b-red'}">${ic(x.dir > 0 ? 'up' : 'down')}</span>
+          <div class="mid"><div class="t1">${esc(x.label)} ${x.dir > 0 ? 'CALL' : 'PUT'} · ${x.tf}</div><div class="t2 num">${istD(x.entry)}, ${istT(x.entry)} IST · ${SIG_SETUPS[x.setup] || ''}</div></div>
+          <span class="amt ${x.res === 'win' ? 'pos' : x.res === 'loss' ? 'neg' : ''}">${x.res === 'win' ? 'Jeeta' : x.res === 'loss' ? 'Haara' : x.res === 'draw' ? 'Draw' : x.res === 'na' ? '–' : 'Chal raha'}</span>
+        </div>`).join('') : '<div class="sumline" style="margin:12px 0">Jab bhi Strong signal aayega, yahan likha jayega aur candle band hone par jeet/haar apne-aap check hogi.</div>'}</div>
+
+      <div class="sig-note">
+        <b>Sach baat:</b> koi bhi indicator 90–95% accuracy nahi deta. Yahan har signal ke saath uski <b>asli</b> pichhli accuracy dikhti hai, aur "Bot Record" batata hai ki live signals kitne sahi nikle. Pehle 1–2 hafte sirf demo account par test karo; live accuracy ${be.toFixed(1)}% se upar na rahe to real paisa mat lagao.<br><br>
+        Data: Binance ka real-time market price. Quotex ke OTC pairs ka price alag hota hai, isliye sirf normal (non-OTC) pairs par use karo. Quotex RBI ki Alert List mein hai.
+      </div>
+    </div>`;
+  }
+
   function moreHTML() {
     const email = readStore()?.email || '';
     return `<div class="page">
